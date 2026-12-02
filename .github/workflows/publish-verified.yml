@@ -1,0 +1,82 @@
+name: Publish verified Windows build
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Windows build run ID
+        required: true
+        type: string
+      tag:
+        description: Existing release tag matching the build
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: ${{ inputs.run_id }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Verify build provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" > build.json
+          test "$(jq -r '.status' build.json)" = completed
+          test "$(jq -r '.conclusion' build.json)" = success
+          test "$(jq -r '.path' build.json)" = .github/workflows/release.yml
+          test "$(jq -r '.head_repository.full_name' build.json)" = "$GH_REPO"
+          test "$(jq -r '.head_branch' build.json)" = "$RELEASE_TAG"
+          tag_commit=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)
+          test "$(jq -r '.head_sha' build.json)" = "$tag_commit"
+
+      - name: Download tested build artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: handy-tray-windows-x64
+          path: release
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify and publish release
+        working-directory: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          installer="Handy-Tray-$version-x64.exe"
+          portable="Handy-Tray-$version-x64.zip"
+          checksums="SHA256SUMS-$version.txt"
+          test -s "$installer" && test -s "$portable" && test -s "$checksums"
+          sha256sum --check "$checksums"
+          if gh release view "$RELEASE_TAG" --json isDraft > existing.json 2>/dev/null; then
+            test "$(jq -r '.isDraft' existing.json)" = true
+            gh release edit "$RELEASE_TAG" --title "随手托盘 $RELEASE_TAG" --notes-file release-notes.md
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "随手托盘 $RELEASE_TAG" --notes-file release-notes.md
+          fi
+          gh release upload "$RELEASE_TAG" "$installer" "$portable" "$checksums" --clobber
+          gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG" > release.json
+          test "$(jq '.assets | length' release.json)" = 3
+          for file in "$installer" "$portable" "$checksums"; do
+            hash=$(sha256sum "$file" | cut -d ' ' -f 1)
+            jq -e --arg name "$file" --arg digest "sha256:$hash" \
+              '.assets[] | select(.name == $name) | .state == "uploaded" and .digest == $digest' release.json
+          done
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh release view "$RELEASE_TAG" --json url,isDraft,assets
