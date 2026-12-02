@@ -1,0 +1,16 @@
+node_modules/
+release/
+.test-profile*/
+.test-output/
+.tools/
+diagnostics/
+.clipboard-diagnostic-profile/
+.smoke-profile*/
+scratch/
+.env*
+*.pfx
+*.pem
+*.key
+*.log
+Thumbs.db
+desktop.ini

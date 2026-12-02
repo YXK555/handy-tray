@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' handy: data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>随手托盘</title>
+  <link rel="stylesheet" href="trays.css">
+  <link rel="stylesheet" href="native.css">
+  <script defer src="icons.js"></script>
+  <script defer src="panel.js"></script>
+</head>
+<body class="panel-window" data-visibility="hidden">
+<dialog class="tray-panel" id="trayPanel" aria-labelledby="trayTitle">
+  <div class="tray-surface" aria-hidden="true"></div>
+  <header class="tray-header">
+    <div class="tray-heading"><button class="tray-icon-button" id="traySettingsBack" aria-label="返回托盘" hidden><span data-icon="back"></span></button><h2 id="trayTitle">文件中转</h2></div>
+    <div class="tray-header-actions"><button class="tray-icon-button" id="traySettingsOpen" aria-label="设置"><span data-icon="settings"></span></button><button class="tray-icon-button" id="trayClose" aria-label="收起托盘"><span data-icon="close"></span></button></div>
+  </header>
+  <div class="tray-main-view" id="trayMainView">
+    <nav class="tray-tabs" aria-label="选择托盘"><button data-shelf="files" aria-pressed="true">文件</button><button data-shelf="screenshots" aria-pressed="false">截图</button><button data-shelf="clipboard" aria-pressed="false">剪贴板</button><span class="tray-tab-indicator" aria-hidden="true"></span></nav>
+    <div class="tray-tools">
+      <label class="tray-search"><span data-icon="search"></span><input id="traySearch" type="search" placeholder="搜索" aria-label="搜索托盘" autocomplete="off"></label>
+      <button id="trayPinned" class="tray-icon-button" aria-label="只看固定内容" aria-pressed="false" title="只看固定"><span data-icon="pin"></span></button>
+      <button id="trayAdd" class="tray-add"><span data-icon="plus"></span><span id="trayAddLabel">添加</span></button>
+    </div>
+    <div class="tray-automation" id="trayAuto" hidden><span class="tray-status-dot" id="trayAutoDot" aria-hidden="true"></span><button id="trayAutoAction">暂停记录</button></div>
+    <div class="tray-content" id="trayContent" tabindex="-1"><div class="tray-items" id="trayItems"></div><div class="tray-empty" id="trayEmpty"><div class="tray-empty-art" id="trayEmptyArt" aria-hidden="true"></div><button id="trayEmptyAdd">选择文件 ↗</button></div></div>
+    <footer class="tray-footer"><button id="trayUndo" hidden>撤销</button><button id="trayClear" disabled>清理未固定</button></footer>
+  </div>
+  <section class="tray-settings" id="traySettingsView" aria-label="设置" tabindex="-1" hidden>
+    <div class="tray-setting"><label for="trayOrbSize">大小</label><output id="trayOrbSizeValue" for="trayOrbSize">54 px</output><input type="range" id="trayOrbSize" min="36" max="96" step="1" value="54"></div>
+    <div class="tray-setting"><label for="trayOrbTransparency">透明度</label><output id="trayOrbTransparencyValue" for="trayOrbTransparency">22%</output><input type="range" id="trayOrbTransparency" min="0" max="90" step="1" value="22"></div>
+    <fieldset class="tray-appearance"><legend>外观</legend><div class="tray-appearance-grid" id="trayAppearanceOptions">
+      <button data-appearance="glass" aria-label="玻璃球" aria-pressed="true"><span class="tray-glass-swatch"><span data-icon="orb"></span></span></button>
+      <button data-appearance="pig" aria-label="瞌睡小猪" aria-pressed="false"><img src="assets/pig-user-transparent.png" alt="" draggable="false"></button>
+      <button data-appearance="rabbit" aria-label="抱萝卜兔" aria-pressed="false"><img src="assets/mascot-rabbit.png" alt="" draggable="false"></button>
+      <button data-appearance="cat" aria-label="团子猫" aria-pressed="false"><img src="assets/mascot-cat.png" alt="" draggable="false"></button>
+      <button data-appearance="bear" aria-label="招手熊" aria-pressed="false"><img src="assets/mascot-bear.png" alt="" draggable="false"></button>
+      <button data-appearance="duck" aria-label="散步鸭" aria-pressed="false"><img src="assets/mascot-duck.png" alt="" draggable="false"></button>
+      <button data-appearance="panda" aria-label="竹叶熊猫" aria-pressed="false"><img src="assets/mascot-panda.png" alt="" draggable="false"></button>
+      <button data-appearance="fox" aria-label="歪头狐狸" aria-pressed="false"><img src="assets/mascot-fox.png" alt="" draggable="false"></button>
+    </div></fieldset>
+    <div class="tray-switches">
+      <label class="tray-switch"><span>点击外部自动收起</span><input id="trayAutoHideOnBlur" type="checkbox" role="switch"></label>
+      <label class="tray-switch"><span>记录剪贴板</span><input id="trayClipboardEnabled" type="checkbox" role="switch"></label>
+      <label class="tray-switch"><span>自动收集截图</span><input id="trayScreenshotsEnabled" type="checkbox" role="switch"></label>
+      <label class="tray-switch"><span>开机启动</span><input id="trayLaunchAtLogin" type="checkbox" role="switch"></label>
+    </div>
+    <section class="tray-folders" aria-labelledby="trayFolderTitle"><header><h3 id="trayFolderTitle">截图文件夹</h3><button id="trayFolderAdd" class="tray-icon-button" aria-label="添加截图文件夹" title="添加截图文件夹"><span data-icon="plus"></span></button></header><div id="trayFolderList"></div></section>
+    <details class="tray-help"><summary>使用说明</summary>
+      <h3>悬浮球</h3><p>拖到桌面任意位置即可停留，靠近屏幕四边时吸附。移开鼠标后隐藏一半，悬停时展开；单击打开托盘，右键显示菜单。打开后可按住窗口顶部标题或空白处移动窗口；重新打开时回到悬浮球旁。托盘从悬浮球的位置展开，收起时缩回球里；移动窗口后也会回到球的位置。开启“点击外部自动收起”后，切换到其他区域会平滑收起托盘；关闭此项则保持展开。</p>
+      <h3>文件与截图</h3><p>拖入、粘贴或选择文件。按住图标、名称或缩略图，可将文件副本拖到文件夹或支持文件拖放的应用。点击图片预览，点击文件导出。</p>
+      <h3>自动收集</h3><p>剪贴板记录可在后台收集复制的文字、链接和图片。截图会从剪贴板及截图文件夹收集；添加文件夹后，只收集之后新增的图片。</p>
+      <h3>管理与快捷键</h3><p>Alt + Shift + Space 打开或收起托盘。固定内容不会被一键清理。Ctrl + F 搜索，Ctrl + V 粘贴，Ctrl + Z 撤销移除，Esc 返回或收起。移除只清理托盘副本，原文件不受影响。</p>
+    </details>
+  </section>
+  <div class="tray-drop-overlay" aria-hidden="true"><span data-icon="plus"></span><strong>松手，放进托盘</strong></div>
+  <div class="tray-feedback" id="trayFeedback" role="status" aria-live="polite" hidden><span id="trayMessage"></span></div>
+</dialog>
+<div class="tray-preview-shade" id="trayPreviewShade" hidden></div>
+<dialog class="tray-preview" id="trayPreview" aria-labelledby="trayPreviewTitle">
+  <header><h2 id="trayPreviewTitle"></h2><button id="trayPreviewClose" class="tray-icon-button" aria-label="关闭内容预览"><span data-icon="close"></span></button></header>
+  <div class="tray-preview-body"><img id="trayPreviewImage" alt="" hidden><pre id="trayPreviewText" hidden></pre></div>
+  <footer><button id="trayPreviewCopy"><span data-icon="copy"></span>复制</button><button id="trayPreviewSave"><span data-icon="download"></span>导出</button></footer>
+</dialog>
+</body>
+</html>
